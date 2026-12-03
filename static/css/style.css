@@ -753,7 +753,8 @@ body[data-bim-theme="cad-light"] input[type="date"]::-webkit-calendar-picker-ind
 
 /* Tables */
 .table-responsive {
-    overflow-x: auto;
+    overflow-x: hidden;
+    width: 100%;
 }
 
 .timesheet-table, .dashboard-table {
@@ -763,32 +764,27 @@ body[data-bim-theme="cad-light"] input[type="date"]::-webkit-calendar-picker-ind
 }
 
 .timesheet-table {
-    min-width: 1300px;
-}
-
-.timesheet-table th.th-desc,
-.timesheet-table td:nth-child(4) {
-    min-width: 440px;
+    table-layout: fixed;
+    width: 100%;
 }
 
 .timesheet-table .row-desc {
-    min-width: 420px;
     width: 100%;
-    font-size: 0.92rem;
-    padding: 8px 10px;
+    font-size: 0.9rem;
+    padding: 6px 8px;
 }
 
 .timesheet-table th, .dashboard-table th {
     background-color: var(--table-th-bg);
     color: var(--text-main);
     font-weight: 600;
-    padding: 12px 10px;
+    padding: 12px 6px;
     text-align: left;
     border-bottom: 2px solid var(--border-color);
 }
 
 .timesheet-table td, .dashboard-table td {
-    padding: 8px 10px;
+    padding: 8px 6px;
     border-bottom: 1px solid var(--border-color);
     vertical-align: middle;
     color: var(--text-main);
@@ -800,10 +796,11 @@ body[data-bim-theme="cad-light"] input[type="date"]::-webkit-calendar-picker-ind
 
 .timesheet-table input, .timesheet-table select {
     width: 100%;
+    box-sizing: border-box;
     padding: 6px 8px;
     border: 1px solid var(--input-border);
     border-radius: 4px;
-    font-size: 0.88rem;
+    font-size: 0.86rem;
     background-color: var(--input-bg);
     color: var(--input-text);
 }
