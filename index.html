@@ -9,7 +9,7 @@
     <!-- Supabase JS Client (Local High-Speed Bundle) -->
     <script src="static/js/supabase.min.js"></script>
     <script src="supabase-config.js"></script>
-    <script src="static/js/supabase-client.js?v=20261210b"></script>
+    <script src="static/js/supabase-client.js?v=20261210c"></script>
 </head>
 <body data-bim-theme="revit">
     <nav class="navbar">
@@ -70,7 +70,7 @@
                         <span class="hours-label">Your Logged Hours</span>
                         <div class="hours-meter">
                             <span id="totalHoursDisplay" class="hours-value">0.0</span>
-                            <span class="hours-target">/ 99 hrs</span>
+                            <span class="hours-target">/ <span id="targetHoursDisplay">99</span> hrs</span>
                         </div>
                         <div class="progress-bar-bg">
                             <div id="hoursProgressBar" class="progress-bar-fill" style="width: 0%;"></div>
@@ -343,6 +343,6 @@
             } catch(e) {}
         })();
     </script>
-    <script src="static/js/app.js?v=20261210b"></script>
+    <script src="static/js/app.js?v=20261210c"></script>
 </body>
 </html>

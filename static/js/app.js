@@ -663,6 +663,25 @@ document.addEventListener('DOMContentLoaded', async function() {
         return { hasOverHours, overHoursDays };
     }
 
+    function getPeriodTargetHours(startStr, endStr) {
+        if (!startStr || !endStr) return { workDays: 11, maxHours: 99 };
+        const sParts = startStr.split('-').map(Number);
+        const eParts = endStr.split('-').map(Number);
+        const start = new Date(sParts[0], sParts[1] - 1, sParts[2]);
+        const end = new Date(eParts[0], eParts[1] - 1, eParts[2]);
+        if (isNaN(start.getTime()) || isNaN(end.getTime()) || start > end) {
+            return { workDays: 11, maxHours: 99 };
+        }
+        let workDays = 0;
+        const curr = new Date(start);
+        while (curr <= end) {
+            const day = curr.getDay();
+            if (day !== 0 && day !== 6) workDays++;
+            curr.setDate(curr.getDate() + 1);
+        }
+        return { workDays, maxHours: workDays * 9 };
+    }
+
     function calculateTotalHours() {
         let total = 0.0;
         const hourInputs = document.querySelectorAll('.row-hours');
@@ -675,10 +694,19 @@ document.addEventListener('DOMContentLoaded', async function() {
         if (totalHoursDisplay) totalHoursDisplay.textContent = formatted;
         if (totalHoursBottom) totalHoursBottom.textContent = formatted;
 
+        const { maxHours } = getPeriodTargetHours(
+            startDateInput ? startDateInput.value : '',
+            endDateInput ? endDateInput.value : ''
+        );
+        const targetEl = document.getElementById('targetHoursDisplay');
+        if (targetEl) targetEl.textContent = maxHours;
+
         if (hoursProgressBar) {
-            const pct = Math.min((total / 99.0) * 100, 100);
+            const pct = maxHours > 0 ? Math.min((total / maxHours) * 100, 100) : 0;
             hoursProgressBar.style.width = `${pct}%`;
-            if (total >= 99.0) {
+            if (total > maxHours) {
+                hoursProgressBar.style.backgroundColor = '#DC2626';
+            } else if (total >= maxHours) {
                 hoursProgressBar.style.backgroundColor = '#16A34A';
             } else if (total > 0) {
                 hoursProgressBar.style.backgroundColor = '#EA580C';
@@ -781,6 +809,26 @@ document.addEventListener('DOMContentLoaded', async function() {
 
             if (saveStatus) {
                 saveStatus.textContent = `❌ Cannot save: Hours on ${first.date} total ${first.total}h (exceeds 9:00 daily max).`;
+                saveStatus.style.color = '#DC2626';
+            }
+            alert(alertMsg);
+            return;
+        }
+
+        // Validate Period Total Hours limit (workdays in period x 9:00 max, e.g. 10 days = 90h, 11 days = 99h)
+        const { workDays, maxHours } = getPeriodTargetHours(
+            startDateInput ? startDateInput.value : '',
+            endDateInput ? endDateInput.value : ''
+        );
+        const totalPeriodHours = Math.round(tasks.reduce((sum, t) => {
+            const h = parseFloat(t.hours);
+            return sum + (!isNaN(h) && h > 0 ? h : 0);
+        }, 0) * 100) / 100;
+
+        if (totalPeriodHours > maxHours) {
+            const alertMsg = `⚠️ Period Hours Limit Exceeded!\n\nThis period has ${workDays} workdays, so the maximum allowed total is ${maxHours.toFixed(1)} hours (${workDays} × 9 hrs).\nYour current total is ${totalPeriodHours.toFixed(1)} hours.\n\nPlease reduce the hours so the total does not exceed ${maxHours.toFixed(1)} hours before saving.`;
+            if (saveStatus) {
+                saveStatus.textContent = `❌ Cannot save: Period total ${totalPeriodHours.toFixed(1)}h exceeds ${maxHours.toFixed(1)}h limit (${workDays} workdays).`;
                 saveStatus.style.color = '#DC2626';
             }
             alert(alertMsg);

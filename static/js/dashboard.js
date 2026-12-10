@@ -25,6 +25,23 @@ function isAdminAuthenticated() {
     return false;
 }
 
+function getPeriodTargetHours(startStr, endStr) {
+    if (!startStr || !endStr) return 99.0;
+    const sParts = startStr.split('-').map(Number);
+    const eParts = endStr.split('-').map(Number);
+    const start = new Date(sParts[0], sParts[1] - 1, sParts[2]);
+    const end = new Date(eParts[0], eParts[1] - 1, eParts[2]);
+    if (isNaN(start.getTime()) || isNaN(end.getTime()) || start > end) return 99.0;
+    let workDays = 0;
+    const curr = new Date(start);
+    while (curr <= end) {
+        const day = curr.getDay();
+        if (day !== 0 && day !== 6) workDays++;
+        curr.setDate(curr.getDate() + 1);
+    }
+    return workDays * 9.0;
+}
+
 async function renderDashboard() {
     const startDateInput = document.getElementById('dashStartDate');
     const endDateInput = document.getElementById('dashEndDate');
@@ -57,9 +74,10 @@ async function renderDashboard() {
         const elCompletionRate = document.getElementById('kpiCompletionRate');
         const elPeriodHeading = document.getElementById('dashPeriodHeading');
 
+        const targetPerMember = getPeriodTargetHours(start, end);
         if (elGrandTotal) elGrandTotal.innerHTML = `${summary.grand_total_hours} <small>hrs</small>`;
         if (elCompleted) elCompleted.innerHTML = `${summary.completed_members} <small>/ ${summary.total_members}</small>`;
-        if (elTarget) elTarget.innerHTML = `${summary.total_members * 99} <small>hrs</small>`;
+        if (elTarget) elTarget.innerHTML = `${summary.total_members * targetPerMember} <small>hrs</small>`;
 
         if (elCompletionRate) {
             const rate = summary.total_members > 0 
@@ -105,7 +123,7 @@ async function renderDashboard() {
                     fillClass = 'fill-warning';
                 }
 
-                const progressPct = Math.min(((m.total_hours / 99.0) * 100), 100);
+                const progressPct = targetPerMember > 0 ? Math.min(((m.total_hours / targetPerMember) * 100), 100) : 0;
 
                 tr.innerHTML = `
                     <td>${idx + 1}</td>
@@ -117,7 +135,7 @@ async function renderDashboard() {
                             <div class="mini-progress-fill ${fillClass}" style="width: ${progressPct}%;"></div>
                         </div>
                     </td>
-                    <td>99.0 hrs</td>
+                    <td>${targetPerMember.toFixed(1)} hrs</td>
                     <td><span class="badge ${badgeClass}">${badgeText}</span></td>
                     <td>
                         <a href="index.html?member_id=${m.member_id}&start_date=${encodeURIComponent(start)}&end_date=${encodeURIComponent(end)}&period_title=${encodeURIComponent(pTitle)}" 
