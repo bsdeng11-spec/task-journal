@@ -230,6 +230,22 @@ const TaskJournalDB = (function() {
         return null;
     }
 
+    function syncLocalMemberTasksRange(memberId, minDate, maxDate, tasksList) {
+        let allTasks = getLocalTasks();
+        allTasks = allTasks.filter(t =>
+            !(String(t.member_id) === String(memberId) && t.date >= minDate && t.date <= maxDate)
+        );
+        let maxId = allTasks.reduce((max, t) => Math.max(max, Number(t.id) || 0), 0);
+        const normalized = (tasksList || []).map(t => ({
+            ...t,
+            member_id: parseInt(memberId),
+            id: t.id || ++maxId
+        }));
+        allTasks.push(...normalized);
+        allTasks.sort((a, b) => a.date.localeCompare(b.date) || ((Number(a.id) || 0) - (Number(b.id) || 0)));
+        saveLocalTasks(allTasks);
+    }
+
     async function getTasksForMember(memberId, startDate, endDate) {
         if (client) {
             try {
@@ -242,10 +258,12 @@ const TaskJournalDB = (function() {
                     .order('date', { ascending: true })
                     .order('id', { ascending: true }); // FIFO: Earliest date and earliest inserted first
 
-                const { data, error } = await withTimeout(query, 3500);
+                const { data, error } = await withTimeout(query, 12000);
 
                 if (!error && data) {
-                    return data.sort((a, b) => a.date.localeCompare(b.date) || ((Number(a.id) || 0) - (Number(b.id) || 0)));
+                    const sorted = data.sort((a, b) => a.date.localeCompare(b.date) || ((Number(a.id) || 0) - (Number(b.id) || 0)));
+                    syncLocalMemberTasksRange(memberId, startDate, endDate, sorted);
+                    return sorted;
                 }
             } catch (e) {
                 console.warn('Supabase getTasks error/timeout, fallback to local', e);
@@ -285,13 +303,13 @@ const TaskJournalDB = (function() {
             })
             .sort((a, b) => a.date.localeCompare(b.date));
 
+        const allDates = (tasksToInsert || []).map(t => t.date).filter(Boolean);
+        const minDate = allDates.reduce((min, d) => (d < min ? d : min), startDate);
+        const maxDate = allDates.reduce((max, d) => (d > max ? d : max), endDate);
+
         if (client) {
             try {
                 // Delete previous entries covering the full date range of the period and tasks
-                const allDates = (tasksToInsert || []).map(t => t.date).filter(Boolean);
-                const minDate = allDates.reduce((min, d) => (d < min ? d : min), startDate);
-                const maxDate = allDates.reduce((max, d) => (d > max ? d : max), endDate);
-
                 await client
                     .from('tasks')
                     .delete()
@@ -305,6 +323,8 @@ const TaskJournalDB = (function() {
                         .insert(tasksToInsert);
                     if (error) throw error;
                 }
+                // Keep local browser backup in sync so refreshes never lose saved entries on slow connections
+                syncLocalMemberTasksRange(memberId, minDate, maxDate, tasksToInsert);
                 return { success: true };
             } catch (e) {
                 console.error('Supabase save error:', e);
@@ -313,17 +333,7 @@ const TaskJournalDB = (function() {
         }
 
         // Local fallback (FIFO)
-        let allTasks = getLocalTasks();
-        allTasks = allTasks.filter(t => 
-            !(String(t.member_id) === String(memberId) && t.date >= startDate && t.date <= endDate)
-        );
-        let maxId = allTasks.reduce((max, t) => Math.max(max, Number(t.id) || 0), 0);
-        tasksToInsert.forEach(t => {
-            if (!t.id) t.id = ++maxId;
-        });
-        allTasks.push(...tasksToInsert);
-        allTasks.sort((a, b) => a.date.localeCompare(b.date) || ((Number(a.id) || 0) - (Number(b.id) || 0)));
-        saveLocalTasks(allTasks);
+        syncLocalMemberTasksRange(memberId, minDate, maxDate, tasksToInsert);
         return { success: true };
     }
 

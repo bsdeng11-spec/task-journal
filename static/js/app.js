@@ -86,8 +86,17 @@ document.addEventListener('DOMContentLoaded', async function() {
         });
     }
 
-    if (startDateInput) startDateInput.addEventListener('change', () => loadMemberTasks(false));
-    if (endDateInput) endDateInput.addEventListener('change', () => loadMemberTasks(false));
+    function persistPeriodDates() {
+        try {
+            if (startDateInput && startDateInput.value) localStorage.setItem('tj_last_start_date', startDateInput.value);
+            if (endDateInput && endDateInput.value) localStorage.setItem('tj_last_end_date', endDateInput.value);
+            if (periodTitleInput && periodTitleInput.value) localStorage.setItem('tj_last_period_title', periodTitleInput.value);
+        } catch (e) {}
+    }
+
+    if (startDateInput) startDateInput.addEventListener('change', () => { persistPeriodDates(); loadMemberTasks(false); });
+    if (endDateInput) endDateInput.addEventListener('change', () => { persistPeriodDates(); loadMemberTasks(false); });
+    if (periodTitleInput) periodTitleInput.addEventListener('change', persistPeriodDates);
 
     // Auto-fill 15 days button
     if (btnPrefill) {
@@ -146,9 +155,16 @@ document.addEventListener('DOMContentLoaded', async function() {
             pTitle = `${curMonthName} 16-${lastDay}`;
         }
 
-        if (startDateInput && !startDateInput.value) startDateInput.value = customStart || sDateStr;
-        if (endDateInput && !endDateInput.value) endDateInput.value = customEnd || eDateStr;
-        if (periodTitleInput && !periodTitleInput.value) periodTitleInput.value = customTitle || pTitle;
+        let savedStart = '', savedEnd = '', savedTitle = '';
+        try {
+            savedStart = localStorage.getItem('tj_last_start_date') || '';
+            savedEnd = localStorage.getItem('tj_last_end_date') || '';
+            savedTitle = localStorage.getItem('tj_last_period_title') || '';
+        } catch (e) {}
+
+        if (startDateInput && !startDateInput.value) startDateInput.value = customStart || savedStart || sDateStr;
+        if (endDateInput && !endDateInput.value) endDateInput.value = customEnd || savedEnd || eDateStr;
+        if (periodTitleInput && !periodTitleInput.value) periodTitleInput.value = customTitle || savedTitle || pTitle;
     }
 
     function updateMemberInfo() {
