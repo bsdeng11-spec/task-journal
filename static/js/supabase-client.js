@@ -230,11 +230,15 @@ const TaskJournalDB = (function() {
         return null;
     }
 
-    function syncLocalMemberTasksRange(memberId, minDate, maxDate, tasksList) {
+    function syncLocalMemberTasksRange(memberId, startDate, endDate, tasksList, extraDates = []) {
         let allTasks = getLocalTasks();
-        allTasks = allTasks.filter(t =>
-            !(String(t.member_id) === String(memberId) && t.date >= minDate && t.date <= maxDate)
-        );
+        const extraSet = new Set(extraDates || []);
+        allTasks = allTasks.filter(t => {
+            if (String(t.member_id) !== String(memberId)) return true;
+            if (t.date >= startDate && t.date <= endDate) return false;
+            if (extraSet.has(t.date)) return false;
+            return true;
+        });
         let maxId = allTasks.reduce((max, t) => Math.max(max, Number(t.id) || 0), 0);
         const normalized = (tasksList || []).map(t => ({
             ...t,
@@ -303,19 +307,30 @@ const TaskJournalDB = (function() {
             })
             .sort((a, b) => a.date.localeCompare(b.date));
 
-        const allDates = (tasksToInsert || []).map(t => t.date).filter(Boolean);
-        const minDate = allDates.reduce((min, d) => (d < min ? d : min), startDate);
-        const maxDate = allDates.reduce((max, d) => (d > max ? d : max), endDate);
+        // Only overwrite the active period [startDate..endDate] plus exact out-of-range task dates,
+        // so unrelated dates between endDate and an added row are never wiped out.
+        const extraDates = Array.from(new Set(
+            (tasksToInsert || [])
+                .map(t => t.date)
+                .filter(d => d && (d < startDate || d > endDate))
+        ));
 
         if (client) {
             try {
-                // Delete previous entries covering the full date range of the period and tasks
                 await client
                     .from('tasks')
                     .delete()
                     .eq('member_id', memberId)
-                    .gte('date', minDate)
-                    .lte('date', maxDate);
+                    .gte('date', startDate)
+                    .lte('date', endDate);
+
+                if (extraDates.length > 0) {
+                    await client
+                        .from('tasks')
+                        .delete()
+                        .eq('member_id', memberId)
+                        .in('date', extraDates);
+                }
 
                 if (tasksToInsert.length > 0) {
                     const { error } = await client
@@ -324,7 +339,7 @@ const TaskJournalDB = (function() {
                     if (error) throw error;
                 }
                 // Keep local browser backup in sync so refreshes never lose saved entries on slow connections
-                syncLocalMemberTasksRange(memberId, minDate, maxDate, tasksToInsert);
+                syncLocalMemberTasksRange(memberId, startDate, endDate, tasksToInsert, extraDates);
                 return { success: true };
             } catch (e) {
                 console.error('Supabase save error:', e);
@@ -333,7 +348,7 @@ const TaskJournalDB = (function() {
         }
 
         // Local fallback (FIFO)
-        syncLocalMemberTasksRange(memberId, minDate, maxDate, tasksToInsert);
+        syncLocalMemberTasksRange(memberId, startDate, endDate, tasksToInsert, extraDates);
         return { success: true };
     }
 

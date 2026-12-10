@@ -804,6 +804,16 @@ document.addEventListener('DOMContentLoaded', async function() {
                 periodTitleInput ? periodTitleInput.value : ''
             );
 
+            // Ensure any saved out-of-range dates stay visible across refreshes
+            const taskDates = tasks.map(t => t.date).filter(Boolean);
+            if (taskDates.length > 0) {
+                const minTaskDate = taskDates.reduce((m, d) => (d < m ? d : m), startDateInput.value);
+                const maxTaskDate = taskDates.reduce((m, d) => (d > m ? d : m), endDateInput.value);
+                if (startDateInput && minTaskDate < startDateInput.value) startDateInput.value = minTaskDate;
+                if (endDateInput && maxTaskDate > endDateInput.value) endDateInput.value = maxTaskDate;
+            }
+            persistPeriodDates();
+
             const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
             if (saveStatus) {
                 saveStatus.textContent = `✔ Saved successfully at ${now}!`;
