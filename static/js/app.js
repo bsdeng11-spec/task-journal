@@ -155,16 +155,9 @@ document.addEventListener('DOMContentLoaded', async function() {
             pTitle = `${curMonthName} 16-${lastDay}`;
         }
 
-        let savedStart = '', savedEnd = '', savedTitle = '';
-        try {
-            savedStart = localStorage.getItem('tj_last_start_date') || '';
-            savedEnd = localStorage.getItem('tj_last_end_date') || '';
-            savedTitle = localStorage.getItem('tj_last_period_title') || '';
-        } catch (e) {}
-
-        if (startDateInput && !startDateInput.value) startDateInput.value = customStart || savedStart || sDateStr;
-        if (endDateInput && !endDateInput.value) endDateInput.value = customEnd || savedEnd || eDateStr;
-        if (periodTitleInput && !periodTitleInput.value) periodTitleInput.value = customTitle || savedTitle || pTitle;
+        if (startDateInput && !startDateInput.value) startDateInput.value = customStart || sDateStr;
+        if (endDateInput && !endDateInput.value) endDateInput.value = customEnd || eDateStr;
+        if (periodTitleInput && !periodTitleInput.value) periodTitleInput.value = customTitle || pTitle;
     }
 
     function updateMemberInfo() {
