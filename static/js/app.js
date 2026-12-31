@@ -454,10 +454,16 @@ document.addEventListener('DOMContentLoaded', async function() {
                 </div>
             </td>
             <td>
-                <input type="text" list="taskTypeList" class="row-task form-control" placeholder="e.g. Fixing" value="${taskVal}">
+                <div class="proj-input-wrap">
+                    <input type="text" list="taskTypeList" class="row-task form-control" placeholder="e.g. Fixing" value="${taskVal}">
+                    <div class="proj-validation-msg task-validation-msg" style="display: none;"></div>
+                </div>
             </td>
             <td>
-                <input type="text" class="row-desc form-control" placeholder="Work description..." value="${descVal}">
+                <div class="proj-input-wrap">
+                    <input type="text" class="row-desc form-control" placeholder="Work description..." value="${descVal}">
+                    <div class="proj-validation-msg desc-validation-msg" style="display: none;"></div>
+                </div>
             </td>
             <td>
                 <div class="hours-input-wrap">
@@ -504,15 +510,38 @@ document.addEventListener('DOMContentLoaded', async function() {
         const descInput = tr.querySelector('.row-desc');
         const hoursInputEl = tr.querySelector('.row-hours');
 
+        function validateRequiredField(inputEl, msgSelector, fieldLabel) {
+            if (!inputEl) return true;
+            const row = inputEl.closest('tr');
+            const msgEl = row ? row.querySelector(msgSelector) : null;
+            if (isRowLeaveOrWeekend(row) || inputEl.disabled) {
+                inputEl.classList.remove('is-invalid-field');
+                if (msgEl) { msgEl.style.display = 'none'; msgEl.textContent = ''; }
+                return true;
+            }
+            if (inputEl.value.trim() === '') {
+                inputEl.classList.add('is-invalid-field');
+                if (msgEl) { msgEl.style.display = 'block'; msgEl.textContent = `⚠️ ${fieldLabel} is required`; }
+                return false;
+            }
+            inputEl.classList.remove('is-invalid-field');
+            if (msgEl) { msgEl.style.display = 'none'; msgEl.textContent = ''; }
+            return true;
+        }
+
         if (taskInput) {
             taskInput.addEventListener('input', () => {
-                if (taskInput.value.trim() !== '') taskInput.classList.remove('is-invalid-field');
+                if (taskInput.value.trim() !== '') validateRequiredField(taskInput, '.task-validation-msg', 'Task');
             });
+            taskInput.addEventListener('blur', () => validateRequiredField(taskInput, '.task-validation-msg', 'Task'));
+            taskInput.addEventListener('change', () => validateRequiredField(taskInput, '.task-validation-msg', 'Task'));
         }
         if (descInput) {
             descInput.addEventListener('input', () => {
-                if (descInput.value.trim() !== '') descInput.classList.remove('is-invalid-field');
+                if (descInput.value.trim() !== '') validateRequiredField(descInput, '.desc-validation-msg', 'Description');
             });
+            descInput.addEventListener('blur', () => validateRequiredField(descInput, '.desc-validation-msg', 'Description'));
+            descInput.addEventListener('change', () => validateRequiredField(descInput, '.desc-validation-msg', 'Description'));
         }
         if (hoursInputEl) {
             hoursInputEl.addEventListener('input', () => {
@@ -627,7 +656,7 @@ document.addEventListener('DOMContentLoaded', async function() {
             tr.classList.add('leave-other-row');
         }
 
-        // Clear project code validation error when leave tag is applied
+        // Clear validation errors when leave/weekend tag is applied
         const projInput = tr.querySelector('.row-proj');
         if (projInput) {
             projInput.classList.remove('is-invalid-proj');
@@ -637,6 +666,13 @@ document.addEventListener('DOMContentLoaded', async function() {
                 msgEl.textContent = '';
             }
         }
+        ['.row-task|.task-validation-msg', '.row-desc|.desc-validation-msg'].forEach(pair => {
+            const [inpSel, msgSel] = pair.split('|');
+            const inp = tr.querySelector(inpSel);
+            const msg = tr.querySelector(msgSel);
+            if (inp) inp.classList.remove('is-invalid-field');
+            if (msg) { msg.style.display = 'none'; msg.textContent = ''; }
+        });
         const hoursInput = tr.querySelector('.row-hours');
         if (hoursInput) {
             hoursInput.classList.remove('is-invalid-hours');
@@ -849,18 +885,24 @@ document.addEventListener('DOMContentLoaded', async function() {
                 }
 
                 // Restrict Task, Description, and Hours on all Work rows so users don't forget them
+                const taskMsg = r.querySelector('.task-validation-msg');
                 if (!task && taskInput) {
                     taskInput.classList.add('is-invalid-field');
+                    if (taskMsg) { taskMsg.style.display = 'block'; taskMsg.textContent = '⚠️ Task is required'; }
                     missingFieldRows.push({ input: taskInput, date: date, field: 'Task' });
                 } else if (taskInput) {
                     taskInput.classList.remove('is-invalid-field');
+                    if (taskMsg) { taskMsg.style.display = 'none'; taskMsg.textContent = ''; }
                 }
 
+                const descMsg = r.querySelector('.desc-validation-msg');
                 if (!desc && descInput) {
                     descInput.classList.add('is-invalid-field');
+                    if (descMsg) { descMsg.style.display = 'block'; descMsg.textContent = '⚠️ Description is required'; }
                     missingFieldRows.push({ input: descInput, date: date, field: 'Description' });
                 } else if (descInput) {
                     descInput.classList.remove('is-invalid-field');
+                    if (descMsg) { descMsg.style.display = 'none'; descMsg.textContent = ''; }
                 }
 
                 const parsedHours = parseFloat(hours);
