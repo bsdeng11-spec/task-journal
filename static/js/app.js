@@ -543,11 +543,42 @@ document.addEventListener('DOMContentLoaded', async function() {
             descInput.addEventListener('blur', () => validateRequiredField(descInput, '.desc-validation-msg', 'Description'));
             descInput.addEventListener('change', () => validateRequiredField(descInput, '.desc-validation-msg', 'Description'));
         }
+        function validateRequiredHours(inputEl) {
+            if (!inputEl) return true;
+            const row = inputEl.closest('tr');
+            const msgEl = row ? row.querySelector('.hours-validation-msg') : null;
+            if (isRowLeaveOrWeekend(row) || inputEl.disabled) {
+                inputEl.classList.remove('is-invalid-field');
+                if (msgEl && !inputEl.classList.contains('is-invalid-hours')) {
+                    msgEl.style.display = 'none';
+                    msgEl.textContent = '';
+                }
+                return true;
+            }
+            const h = parseFloat(inputEl.value.trim());
+            if (!inputEl.value.trim() || isNaN(h) || h <= 0) {
+                inputEl.classList.add('is-invalid-field');
+                if (msgEl) {
+                    msgEl.style.display = 'block';
+                    msgEl.textContent = '⚠️ Hours is required';
+                }
+                return false;
+            }
+            inputEl.classList.remove('is-invalid-field');
+            if (msgEl && !inputEl.classList.contains('is-invalid-hours')) {
+                msgEl.style.display = 'none';
+                msgEl.textContent = '';
+            }
+            return true;
+        }
+
         if (hoursInputEl) {
             hoursInputEl.addEventListener('input', () => {
                 const h = parseFloat(hoursInputEl.value.trim());
-                if (!isNaN(h) && h > 0) hoursInputEl.classList.remove('is-invalid-field');
+                if (!isNaN(h) && h > 0) validateRequiredHours(hoursInputEl);
             });
+            hoursInputEl.addEventListener('blur', () => validateRequiredHours(hoursInputEl));
+            hoursInputEl.addEventListener('change', () => validateRequiredHours(hoursInputEl));
         }
 
         if (dateInput) {
@@ -729,7 +760,7 @@ document.addEventListener('DOMContentLoaded', async function() {
                 data.items.forEach(item => {
                     item.hoursInput.classList.remove('is-invalid-hours');
                     const msgEl = item.tr.querySelector('.hours-validation-msg');
-                    if (msgEl) {
+                    if (msgEl && !item.hoursInput.classList.contains('is-invalid-field')) {
                         msgEl.style.display = 'none';
                         msgEl.textContent = '';
                     }
@@ -906,11 +937,17 @@ document.addEventListener('DOMContentLoaded', async function() {
                 }
 
                 const parsedHours = parseFloat(hours);
+                const hoursMsg = r.querySelector('.hours-validation-msg');
                 if ((!hours || isNaN(parsedHours) || parsedHours <= 0) && hoursInput) {
                     hoursInput.classList.add('is-invalid-field');
+                    if (hoursMsg) { hoursMsg.style.display = 'block'; hoursMsg.textContent = '⚠️ Hours is required'; }
                     missingFieldRows.push({ input: hoursInput, date: date, field: 'Hours' });
                 } else if (hoursInput) {
                     hoursInput.classList.remove('is-invalid-field');
+                    if (hoursMsg && !hoursInput.classList.contains('is-invalid-hours')) {
+                        hoursMsg.style.display = 'none';
+                        hoursMsg.textContent = '';
+                    }
                 }
             } else {
                 if (projInput) {
