@@ -281,6 +281,43 @@ document.addEventListener('DOMContentLoaded', async function() {
         calculateTotalHours();
     }
 
+    function isWeekendDateStr(dateStr) {
+        if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return false;
+        const [y, m, d] = dateStr.split('-').map(Number);
+        const dt = new Date(y, m - 1, d);
+        const day = dt.getDay();
+        return day === 0 || day === 6; // Sun or Sat
+    }
+
+    function applyWeekendLock(tr, locked) {
+        if (!tr) return;
+        const projInput = tr.querySelector('.row-proj');
+        const taskInput = tr.querySelector('.row-task');
+        const descInput = tr.querySelector('.row-desc');
+        const hoursInput = tr.querySelector('.row-hours');
+        const tagBtns = tr.querySelectorAll('.tag-btn');
+
+        if (locked) {
+            if (projInput) { projInput.value = ''; projInput.disabled = true; projInput.classList.remove('is-invalid-proj', 'is-invalid-field'); }
+            if (taskInput) { taskInput.value = ''; taskInput.disabled = true; taskInput.classList.remove('is-invalid-field'); }
+            if (descInput) { descInput.value = 'Weekend'; descInput.disabled = true; descInput.classList.remove('is-invalid-field'); }
+            if (hoursInput) { hoursInput.value = '-'; hoursInput.disabled = true; hoursInput.classList.remove('is-invalid-hours', 'is-invalid-field'); }
+            tagBtns.forEach(btn => { btn.disabled = true; });
+            const pMsg = tr.querySelector('.proj-validation-msg');
+            if (pMsg) { pMsg.style.display = 'none'; pMsg.textContent = ''; }
+            const hMsg = tr.querySelector('.hours-validation-msg');
+            if (hMsg) { hMsg.style.display = 'none'; hMsg.textContent = ''; }
+            tr.dataset.weekendLocked = 'true';
+        } else {
+            if (projInput) projInput.disabled = false;
+            if (taskInput) taskInput.disabled = false;
+            if (descInput) descInput.disabled = false;
+            if (hoursInput) hoursInput.disabled = false;
+            tagBtns.forEach(btn => { btn.disabled = false; });
+            tr.dataset.weekendLocked = 'false';
+        }
+    }
+
     // =========================================================
     // Strict Project Code Validation Helpers (e.g. 1880-01, -02)
     // =========================================================
@@ -463,9 +500,49 @@ document.addEventListener('DOMContentLoaded', async function() {
         }
 
         const dateInput = tr.querySelector('.row-date');
+        const taskInput = tr.querySelector('.row-task');
+        const descInput = tr.querySelector('.row-desc');
+        const hoursInputEl = tr.querySelector('.row-hours');
+
+        if (taskInput) {
+            taskInput.addEventListener('input', () => {
+                if (taskInput.value.trim() !== '') taskInput.classList.remove('is-invalid-field');
+            });
+        }
+        if (descInput) {
+            descInput.addEventListener('input', () => {
+                if (descInput.value.trim() !== '') descInput.classList.remove('is-invalid-field');
+            });
+        }
+        if (hoursInputEl) {
+            hoursInputEl.addEventListener('input', () => {
+                const h = parseFloat(hoursInputEl.value.trim());
+                if (!isNaN(h) && h > 0) hoursInputEl.classList.remove('is-invalid-field');
+            });
+        }
+
         if (dateInput) {
-            dateInput.addEventListener('change', calculateTotalHours);
-            dateInput.addEventListener('input', calculateTotalHours);
+            const handleDateChange = () => {
+                if (isWeekendDateStr(dateInput.value)) {
+                    setLeaveRowStyle(tr, 'weekend');
+                    applyWeekendLock(tr, true);
+                } else if (tr.dataset.weekendLocked === 'true') {
+                    applyWeekendLock(tr, false);
+                    tr.classList.remove('weekend-row');
+                    if (taskInput && !taskInput.value) taskInput.value = 'Fixing';
+                    if (descInput && descInput.value === 'Weekend') descInput.value = '';
+                    if (hoursInputEl && hoursInputEl.value === '-') hoursInputEl.value = '9';
+                }
+                calculateTotalHours();
+            };
+            dateInput.addEventListener('change', handleDateChange);
+            dateInput.addEventListener('input', handleDateChange);
+        }
+
+        // Lock weekend rows so users cannot type or submit work on weekends
+        if (isSpecial === 'Weekend' || isWeekendDateStr(dateVal)) {
+            tr.classList.add('weekend-row');
+            applyWeekendLock(tr, true);
         }
 
         const hoursInput = tr.querySelector('.row-hours');
@@ -481,11 +558,8 @@ document.addEventListener('DOMContentLoaded', async function() {
         });
 
         tr.querySelector('.btn-weekend').addEventListener('click', function() {
-            tr.querySelector('.row-proj').value = '';
-            tr.querySelector('.row-task').value = '';
-            tr.querySelector('.row-desc').value = 'Weekend';
-            tr.querySelector('.row-hours').value = '-';
             setLeaveRowStyle(tr, 'weekend');
+            applyWeekendLock(tr, true);
             calculateTotalHours();
         });
 
@@ -723,17 +797,34 @@ document.addEventListener('DOMContentLoaded', async function() {
         const rows = document.querySelectorAll('#tableBody tr');
         const tasks = [];
         const invalidRows = [];
+        const missingFieldRows = [];
 
         rows.forEach(r => {
             const dateInput = r.querySelector('.row-date');
             if (!dateInput) return;
 
             const projInput = r.querySelector('.row-proj');
+            const taskInput = r.querySelector('.row-task');
+            const descInput = r.querySelector('.row-desc');
+            const hoursInput = r.querySelector('.row-hours');
             const date = dateInput.value;
             const projRaw = projInput ? projInput.value.trim() : '';
-            const task = r.querySelector('.row-task').value.trim();
-            const desc = r.querySelector('.row-desc').value.trim();
-            const hours = r.querySelector('.row-hours').value.trim();
+            const task = taskInput ? taskInput.value.trim() : '';
+            const desc = descInput ? descInput.value.trim() : '';
+            const hours = hoursInput ? hoursInput.value.trim() : '';
+
+            // Weekend dates are strictly non-working: never allow work/hours submission on weekends
+            if (isWeekendDateStr(date) || r.dataset.weekendLocked === 'true') {
+                tasks.push({
+                    date: date,
+                    project_code: '',
+                    task_type: '',
+                    description: 'Weekend',
+                    hours: '-',
+                    is_special: 'Weekend'
+                });
+                return;
+            }
 
             let isSpecial = 'Work';
             const descLower = desc.toLowerCase();
@@ -756,10 +847,38 @@ document.addEventListener('DOMContentLoaded', async function() {
                         val: projRaw
                     });
                 }
-            } else if (projInput) {
-                projInput.classList.remove('is-invalid-proj');
-                const msgEl = r.querySelector('.proj-validation-msg');
-                if (msgEl) msgEl.style.display = 'none';
+
+                // Restrict Task, Description, and Hours on all Work rows so users don't forget them
+                if (!task && taskInput) {
+                    taskInput.classList.add('is-invalid-field');
+                    missingFieldRows.push({ input: taskInput, date: date, field: 'Task' });
+                } else if (taskInput) {
+                    taskInput.classList.remove('is-invalid-field');
+                }
+
+                if (!desc && descInput) {
+                    descInput.classList.add('is-invalid-field');
+                    missingFieldRows.push({ input: descInput, date: date, field: 'Description' });
+                } else if (descInput) {
+                    descInput.classList.remove('is-invalid-field');
+                }
+
+                const parsedHours = parseFloat(hours);
+                if ((!hours || isNaN(parsedHours) || parsedHours <= 0) && hoursInput) {
+                    hoursInput.classList.add('is-invalid-field');
+                    missingFieldRows.push({ input: hoursInput, date: date, field: 'Hours' });
+                } else if (hoursInput) {
+                    hoursInput.classList.remove('is-invalid-field');
+                }
+            } else {
+                if (projInput) {
+                    projInput.classList.remove('is-invalid-proj');
+                    const msgEl = r.querySelector('.proj-validation-msg');
+                    if (msgEl) msgEl.style.display = 'none';
+                }
+                if (taskInput) taskInput.classList.remove('is-invalid-field');
+                if (descInput) descInput.classList.remove('is-invalid-field');
+                if (hoursInput) hoursInput.classList.remove('is-invalid-field');
             }
 
             tasks.push({
@@ -782,6 +901,20 @@ document.addEventListener('DOMContentLoaded', async function() {
             
             if (saveStatus) {
                 saveStatus.textContent = `❌ Cannot save: Incomplete project code on ${first.date}. Must have 2 digits after hyphen (e.g. -01, -02).`;
+                saveStatus.style.color = '#DC2626';
+            }
+            alert(alertMsg);
+            return;
+        }
+
+        if (missingFieldRows.length > 0) {
+            const first = missingFieldRows[0];
+            first.input.focus();
+            first.input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+            const alertMsg = `⚠️ Missing ${first.field} on ${first.date}!\n\nPlease fill in Project #, Task, Description, and Hours (or choose a Leave tag) for ${first.date} before saving.`;
+            if (saveStatus) {
+                saveStatus.textContent = `❌ Cannot save: Missing ${first.field} on ${first.date}.`;
                 saveStatus.style.color = '#DC2626';
             }
             alert(alertMsg);

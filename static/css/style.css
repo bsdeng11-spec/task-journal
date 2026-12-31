@@ -818,14 +818,16 @@ body[data-bim-theme="cad-light"] input[type="date"]::-webkit-calendar-picker-ind
     width: 100%;
 }
 
-.row-proj.is-invalid-proj {
+.row-proj.is-invalid-proj,
+.timesheet-table input.is-invalid-field {
     border: 2px solid #EF4444 !important;
     background-color: rgba(239, 68, 68, 0.16) !important;
     box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.3) !important;
     animation: projInputPulse 0.3s ease-in-out;
 }
 
-body[data-bim-theme="cad-light"] .row-proj.is-invalid-proj {
+body[data-bim-theme="cad-light"] .row-proj.is-invalid-proj,
+body[data-bim-theme="cad-light"] .timesheet-table input.is-invalid-field {
     border: 2px solid #DC2626 !important;
     background-color: #FEE2E2 !important;
     box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.25) !important;
@@ -914,6 +916,18 @@ body[data-bim-theme="cad-light"] .hours-validation-msg {
 .weekend-row input {
     background-color: var(--weekend-bg);
     color: var(--text-main);
+}
+
+.weekend-row input:disabled:not(.row-date) {
+    opacity: 0.65;
+    cursor: not-allowed;
+    color: var(--text-muted);
+}
+
+.weekend-row .tag-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    pointer-events: none;
 }
 
 /* Specific leave row highlighting */
